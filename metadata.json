@@ -1,0 +1,6 @@
+{
+  "name": "ChartProof — Chairside Clinical Studio",
+  "description": "Zero-PHI chairside dental clinical note studio for watertight, board-defensible documentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,619 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'holden.bigelow@thebigelowfam.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function clinicDoc(clinicId) {
+      return get(/databases/$(database)/documents/clinics/$(clinicId));
+    }
+
+    function isClinicOwner(clinicId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/clinics/$(clinicId)) &&
+        clinicDoc(clinicId).data.ownerUid == request.auth.uid;
+    }
+
+    function isClinicMember(clinicId) {
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        isClinicOwner(clinicId) ||
+        exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid))
+      );
+    }
+
+    function isClinicAdmin(clinicId) {
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        isClinicOwner(clinicId) ||
+        (
+          exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    // 3. Entity Validation Blueprints (create & update safe — no existing() or diff() calls)
+    function isValidClinic(data, clinicId) {
+      return data.keys().hasAll(['clinicId', 'name', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['clinicId', 'name', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt']) &&
+        data.clinicId == clinicId &&
+        isValidId(data.clinicId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidId(data.ownerUid) &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, clinicId, memberUid) {
+      return data.keys().hasAll(['uid', 'clinicId', 'clinicOwnerUid', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'clinicId', 'clinicOwnerUid', 'email', 'role', 'inviteId', 'createdAt', 'updatedAt']) &&
+        data.uid == memberUid &&
+        isValidId(data.uid) &&
+        data.clinicId == clinicId &&
+        isValidId(data.clinicId) &&
+        isValidId(data.clinicOwnerUid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role in ['admin', 'staff'] &&
+        (!('inviteId' in data) || isValidId(data.inviteId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, clinicId, inviteId) {
+      return data.keys().hasAll(['inviteId', 'clinicId', 'clinicOwnerUid', 'email', 'role', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['inviteId', 'clinicId', 'clinicOwnerUid', 'email', 'role', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.inviteId == inviteId &&
+        isValidId(data.inviteId) &&
+        data.clinicId == clinicId &&
+        isValidId(data.clinicId) &&
+        isValidId(data.clinicOwnerUid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role in ['admin', 'staff'] &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupplyClosetMap(sc) {
+      return sc is map &&
+        sc.keys().hasAll([
+          'topicalAnesthetic',
+          'defaultAnesthetic',
+          'isolation',
+          'hemostaticRetraction',
+          'etch',
+          'bondingAgent',
+          'coreMaterial',
+          'pulpLiner',
+          'disinfectant',
+          'scanner',
+          'prelimMatrix',
+          'defaultCrownMaterial',
+          'tempMaterial',
+          'tempCement',
+          'finalCement',
+          'defaultLab',
+          'composite',
+          'flowable',
+          'matrixSystem',
+          'rubberDam',
+          'rotarySystem',
+          'irrigants',
+          'sealer',
+          'obturation',
+          'intracanalMedicament',
+          'tempAccessSeal',
+          'boneGraft',
+          'membrane',
+          'suture',
+          'implantSystem',
+          'whiteningSystems'
+        ]) &&
+        sc.keys().hasOnly([
+          'topicalAnesthetic',
+          'defaultAnesthetic',
+          'isolation',
+          'hemostaticRetraction',
+          'etch',
+          'bondingAgent',
+          'coreMaterial',
+          'pulpLiner',
+          'disinfectant',
+          'scanner',
+          'prelimMatrix',
+          'defaultCrownMaterial',
+          'tempMaterial',
+          'tempCement',
+          'finalCement',
+          'defaultLab',
+          'composite',
+          'flowable',
+          'matrixSystem',
+          'rubberDam',
+          'rotarySystem',
+          'irrigants',
+          'sealer',
+          'obturation',
+          'intracanalMedicament',
+          'tempAccessSeal',
+          'boneGraft',
+          'membrane',
+          'suture',
+          'implantSystem',
+          'whiteningSystems',
+          'supplyOptions',
+          'shades'
+        ]) &&
+        sc.defaultAnesthetic is string && sc.defaultAnesthetic.size() <= 80 &&
+        sc.composite is string && sc.composite.size() <= 120 &&
+        sc.finalCement is string && sc.finalCement.size() <= 120 &&
+        sc.defaultLab is string && sc.defaultLab.size() <= 120 &&
+        (!('supplyOptions' in sc) || sc.supplyOptions is map) &&
+        (!('shades' in sc) || (sc.shades is list && sc.shades.size() <= 40 && (sc.shades.size() == 0 || sc.shades[0] is string)));
+    }
+
+    function isValidClinicSettings(data, clinicId) {
+      return data.keys().hasAll([
+          'clinicId',
+          'ownerUid',
+          'memberUids',
+          'clinicName',
+          'doctorPin',
+          'providers',
+          'assistants',
+          'supplyCloset',
+          'rxLibrary',
+          'visitMacros',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clinicId',
+          'ownerUid',
+          'memberUids',
+          'clinicName',
+          'doctorPin',
+          'providers',
+          'assistants',
+          'supplyCloset',
+          'rxLibrary',
+          'visitMacros',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.clinicId == clinicId &&
+        isValidId(data.clinicId) &&
+        isValidId(data.ownerUid) &&
+        data.memberUids is list && data.memberUids.size() <= 25 && (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        data.clinicName is string && data.clinicName.size() >= 1 && data.clinicName.size() <= 120 &&
+        data.doctorPin is string && data.doctorPin.matches('^[0-9]{4,8}$') &&
+        data.providers is list && data.providers.size() >= 1 && data.providers.size() <= 30 && data.providers[0] is string &&
+        data.assistants is list && data.assistants.size() >= 1 && data.assistants.size() <= 30 && data.assistants[0] is map &&
+        isValidSupplyClosetMap(data.supplyCloset) &&
+        data.rxLibrary is list && data.rxLibrary.size() <= 60 && (data.rxLibrary.size() == 0 || data.rxLibrary[0] is map) &&
+        data.visitMacros is list && data.visitMacros.size() <= 60 && (data.visitMacros.size() == 0 || data.visitMacros[0] is map) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiAuditMap(audit) {
+      return audit is map &&
+        audit.keys().hasAll(['score', 'critique', 'auditFlags', 'annotations', 'hasRunProfessorAi', 'updatedAt']) &&
+        audit.keys().hasOnly(['score', 'critique', 'auditFlags', 'annotations', 'hasRunProfessorAi', 'updatedAt']) &&
+        (audit.score == null || (audit.score is number && audit.score >= 0 && audit.score <= 100)) &&
+        audit.critique is string && audit.critique.size() <= 2000 &&
+        audit.auditFlags is list && audit.auditFlags.size() <= 25 && (audit.auditFlags.size() == 0 || audit.auditFlags[0] is string) &&
+        audit.annotations is list && audit.annotations.size() <= 15 && (audit.annotations.size() == 0 || audit.annotations[0] is map) &&
+        audit.hasRunProfessorAi is bool &&
+        audit.updatedAt is number;
+    }
+
+    function isValidQueueItem(data, clinicId, queueId) {
+      return data.keys().hasAll([
+          'id',
+          'clinicId',
+          'ownerUid',
+          'memberUids',
+          'createdByUid',
+          'operatoryId',
+          'assistantId',
+          'assistantName',
+          'assistantNumber',
+          'createdAtMs',
+          'label',
+          'provider',
+          'cdtCodes',
+          'fullNote',
+          'claimNarrative',
+          'drExamAddendum',
+          'drExamNotes',
+          'status',
+          'sessionSnapshot',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'clinicId',
+          'ownerUid',
+          'memberUids',
+          'createdByUid',
+          'operatoryId',
+          'assistantId',
+          'assistantName',
+          'assistantNumber',
+          'createdAtMs',
+          'label',
+          'provider',
+          'cdtCodes',
+          'fullNote',
+          'claimNarrative',
+          'drExamAddendum',
+          'drExamNotes',
+          'status',
+          'sessionSnapshot',
+          'aiAudit',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == queueId &&
+        isValidId(data.id) &&
+        data.clinicId == clinicId &&
+        isValidId(data.clinicId) &&
+        isValidId(data.ownerUid) &&
+        data.memberUids is list && data.memberUids.size() <= 25 && (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        isValidId(data.createdByUid) &&
+        data.operatoryId is string && data.operatoryId.size() <= 40 &&
+        data.assistantId is string && data.assistantId.size() <= 80 &&
+        data.assistantName is string && data.assistantName.size() <= 80 &&
+        data.assistantNumber is string && data.assistantNumber.size() <= 40 &&
+        data.createdAtMs is number &&
+        data.label is string && data.label.size() <= 160 &&
+        data.provider is string && data.provider.size() <= 80 &&
+        data.cdtCodes is list && data.cdtCodes.size() <= 20 && (data.cdtCodes.size() == 0 || data.cdtCodes[0] is string) &&
+        data.fullNote is string && data.fullNote.size() <= 30000 &&
+        data.claimNarrative is string && data.claimNarrative.size() <= 15000 &&
+        data.drExamAddendum is map &&
+        data.drExamNotes is string && data.drExamNotes.size() <= 8000 &&
+        data.status in ['pending_review', 'finalized'] &&
+        data.sessionSnapshot is map &&
+        (!('aiAudit' in data) || isValidAiAuditMap(data.aiAudit)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Connectivity Check Collection (Single-doc get only for signed-in workstations)
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // 5. Server/Console Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // 6. Clinic Workspace & Sub-Collections
+    match /clinics/{clinicId} {
+      allow get: if isVerifiedUser() && isValidId(clinicId) && (
+        isBootstrappedAdmin() ||
+        existing().ownerUid == request.auth.uid ||
+        exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid))
+      );
+
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        existing().ownerUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(clinicId) &&
+        isValidClinic(incoming(), clinicId) &&
+        (
+          (clinicId == 'primary-clinic' && isBootstrappedAdmin()) ||
+          clinicId == ('clinic_' + request.auth.uid)
+        ) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(clinicId) &&
+        isValidClinic(incoming(), clinicId) &&
+        (isAdmin() || existing().ownerUid == request.auth.uid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Members Sub-collection
+      match /members/{memberUid} {
+        allow get: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(memberUid) &&
+          (isClinicMember(clinicId) || memberUid == request.auth.uid);
+
+        allow list: if isVerifiedUser() && (
+          isBootstrappedAdmin() ||
+          existing().clinicOwnerUid == request.auth.uid ||
+          existing().uid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(memberUid) &&
+          isValidMember(incoming(), clinicId, memberUid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/clinics/$(clinicId)) &&
+          incoming().clinicOwnerUid == clinicDoc(clinicId).data.ownerUid &&
+          (
+            isClinicAdmin(clinicId) ||
+            (
+              memberUid == request.auth.uid &&
+              incoming().email == request.auth.token.email &&
+              'inviteId' in incoming() &&
+              exists(/databases/$(database)/documents/clinics/$(clinicId)/invites/$(incoming().inviteId)) &&
+              get(/databases/$(database)/documents/clinics/$(clinicId)/invites/$(incoming().inviteId)).data.email == request.auth.token.email &&
+              incoming().role == get(/databases/$(database)/documents/clinics/$(clinicId)/invites/$(incoming().inviteId)).data.role
+            )
+          );
+
+        allow update: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(memberUid) &&
+          isValidMember(incoming(), clinicId, memberUid) &&
+          isClinicAdmin(clinicId) &&
+          incoming().uid == existing().uid &&
+          incoming().clinicId == existing().clinicId &&
+          incoming().clinicOwnerUid == existing().clinicOwnerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(memberUid) &&
+          isClinicAdmin(clinicId) &&
+          memberUid != clinicDoc(clinicId).data.ownerUid;
+      }
+
+      // Invites Sub-collection
+      match /invites/{inviteId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(inviteId) &&
+          (
+            isClinicAdmin(clinicId) ||
+            existing().email == request.auth.token.email
+          );
+
+        allow list: if isVerifiedUser() && (
+          isBootstrappedAdmin() ||
+          existing().clinicOwnerUid == request.auth.uid ||
+          existing().email == request.auth.token.email
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(inviteId) &&
+          isValidInvite(incoming(), clinicId, inviteId) &&
+          isClinicAdmin(clinicId) &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().clinicOwnerUid == clinicDoc(clinicId).data.ownerUid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(inviteId) &&
+          isValidInvite(incoming(), clinicId, inviteId) &&
+          isClinicAdmin(clinicId) &&
+          incoming().inviteId == existing().inviteId &&
+          incoming().clinicId == existing().clinicId &&
+          incoming().clinicOwnerUid == existing().clinicOwnerUid &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(inviteId) &&
+          isClinicAdmin(clinicId);
+      }
+
+      // Shared Clinic Settings / Supply Closet Sub-collection
+      match /config/{configId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(configId) &&
+          isClinicMember(clinicId);
+
+        allow list: if isVerifiedUser() && (
+          isBootstrappedAdmin() ||
+          existing().ownerUid == request.auth.uid ||
+          request.auth.uid in existing().memberUids
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(configId) &&
+          isValidClinicSettings(incoming(), clinicId) &&
+          isClinicAdmin(clinicId) &&
+          incoming().ownerUid == clinicDoc(clinicId).data.ownerUid &&
+          incoming().updatedByUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(configId) &&
+          isValidClinicSettings(incoming(), clinicId) &&
+          isClinicMember(clinicId) &&
+          incoming().clinicId == existing().clinicId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedByUid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              isClinicAdmin(clinicId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'clinicName',
+                'doctorPin',
+                'providers',
+                'assistants',
+                'supplyCloset',
+                'rxLibrary',
+                'visitMacros',
+                'memberUids',
+                'updatedByUid',
+                'updatedAt'
+              ])
+            ) ||
+            (
+              isClinicMember(clinicId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'visitMacros',
+                'updatedByUid',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      // Real-time Dr. Queue Sub-collection
+      match /queue/{queueId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(queueId) &&
+          isClinicMember(clinicId);
+
+        allow list: if isVerifiedUser() && (
+          isBootstrappedAdmin() ||
+          existing().ownerUid == request.auth.uid ||
+          request.auth.uid in existing().memberUids
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(queueId) &&
+          isValidQueueItem(incoming(), clinicId, queueId) &&
+          isClinicMember(clinicId) &&
+          incoming().ownerUid == clinicDoc(clinicId).data.ownerUid &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().status == 'pending_review' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(queueId) &&
+          isValidQueueItem(incoming(), clinicId, queueId) &&
+          isClinicMember(clinicId) &&
+          incoming().id == existing().id &&
+          incoming().clinicId == existing().clinicId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAtMs == existing().createdAtMs &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              isClinicAdmin(clinicId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'operatoryId',
+                'assistantId',
+                'assistantName',
+                'assistantNumber',
+                'label',
+                'provider',
+                'cdtCodes',
+                'fullNote',
+                'claimNarrative',
+                'drExamAddendum',
+                'drExamNotes',
+                'status',
+                'sessionSnapshot',
+                'aiAudit',
+                'memberUids',
+                'updatedAt'
+              ])
+            ) ||
+            (
+              existing().status == 'pending_review' &&
+              incoming().status == 'pending_review' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'operatoryId',
+                'assistantId',
+                'assistantName',
+                'assistantNumber',
+                'label',
+                'provider',
+                'cdtCodes',
+                'fullNote',
+                'claimNarrative',
+                'sessionSnapshot',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(clinicId) &&
+          isValidId(queueId) &&
+          (
+            isClinicAdmin(clinicId) ||
+            (isClinicMember(clinicId) && existing().status == 'pending_review')
+          );
+      }
+    }
+  }
+}

@@ -1,0 +1,341 @@
+{
+  "entities": {
+    "ClinicWorkspace": {
+      "title": "ClinicWorkspace",
+      "description": "Root clinic tenant document governing shared Supply Closet, clinic team settings, and Dr. Queue access.",
+      "type": "object",
+      "properties": {
+        "clinicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["clinicId", "name", "ownerUid", "ownerEmail", "createdAt", "updatedAt"]
+    },
+    "ClinicMember": {
+      "title": "ClinicMember",
+      "description": "Verified clinic workstation or staff user authorized to access the shared clinic workspace.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clinicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clinicOwnerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "staff"]
+        },
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "clinicId", "clinicOwnerUid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "ClinicInvite": {
+      "title": "ClinicInvite",
+      "description": "Email invitation created by a clinic admin allowing another workstation Google account to join the clinic.",
+      "type": "object",
+      "properties": {
+        "inviteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clinicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clinicOwnerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "staff"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inviteId", "clinicId", "clinicOwnerUid", "email", "role", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ClinicSettingsDoc": {
+      "title": "ClinicSettingsDoc",
+      "description": "Persistent clinic Supply Closet, Rx favorites, providers, assistants, visit macros, and PIN settings synced across all clinic computers.",
+      "type": "object",
+      "properties": {
+        "clinicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of clinic member UIDs (max 25)."
+        },
+        "clinicName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "doctorPin": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^[0-9]{4,8}$"
+        },
+        "providers": {
+          "type": "array"
+        },
+        "assistants": {
+          "type": "array"
+        },
+        "supplyCloset": {
+          "type": "object"
+        },
+        "rxLibrary": {
+          "type": "array"
+        },
+        "visitMacros": {
+          "type": "array"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "clinicId",
+        "ownerUid",
+        "memberUids",
+        "clinicName",
+        "doctorPin",
+        "providers",
+        "assistants",
+        "supplyCloset",
+        "rxLibrary",
+        "visitMacros",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DrQueueItemDoc": {
+      "title": "DrQueueItemDoc",
+      "description": "Zero-PHI clinical note queued from an operatory computer for Doctor review, grading, and sign-off.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clinicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "operatoryId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "assistantId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "assistantName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "assistantNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "cdtCodes": {
+          "type": "array"
+        },
+        "fullNote": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "claimNarrative": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "drExamAddendum": {
+          "type": "object"
+        },
+        "drExamNotes": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_review", "finalized"]
+        },
+        "sessionSnapshot": {
+          "type": "object"
+        },
+        "aiAudit": {
+          "type": "object",
+          "description": "Persisted Dr Review AI defensibility score, flags, and inline annotations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "clinicId",
+        "ownerUid",
+        "memberUids",
+        "createdByUid",
+        "operatoryId",
+        "assistantId",
+        "assistantName",
+        "assistantNumber",
+        "createdAtMs",
+        "label",
+        "provider",
+        "cdtCodes",
+        "fullNote",
+        "claimNarrative",
+        "drExamAddendum",
+        "drExamNotes",
+        "status",
+        "sessionSnapshot",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/clinics/{clinicId}": {
+      "schema": { "$ref": "#/entities/ClinicWorkspace" },
+      "description": "Root clinic tenant document owning clinic settings and queued operatory notes."
+    },
+    "/clinics/{clinicId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ClinicMember" },
+      "description": "Verified clinic members authorized to read/write clinic data."
+    },
+    "/clinics/{clinicId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/ClinicInvite" },
+      "description": "Pending or active staff email invites allowing additional workstations to join the clinic."
+    },
+    "/clinics/{clinicId}/config/{configId}": {
+      "schema": { "$ref": "#/entities/ClinicSettingsDoc" },
+      "description": "Shared clinic Supply Closet, Rx favorites, providers, assistants, and macros."
+    },
+    "/clinics/{clinicId}/queue/{queueId}": {
+      "schema": { "$ref": "#/entities/DrQueueItemDoc" },
+      "description": "Real-time shared Dr. Queue items sent from operatories."
+    }
+  }
+}
