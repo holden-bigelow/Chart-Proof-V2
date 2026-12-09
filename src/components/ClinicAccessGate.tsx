@@ -80,10 +80,6 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
     attemptLogin(code);
   };
 
-  const usingDefaultCodes =
-    expectedDoctorPin === '1234' &&
-    assistants.some((a) => ['1001', '1002', '1003', '1004'].includes(a.pin));
-
   return (
     <div className="min-h-screen bg-[#F9F8F5] grid grid-cols-1 lg:grid-cols-12">
       {/* Left Architectural Studio Panel (Desktop Split) */}
@@ -124,7 +120,7 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
       </div>
 
       {/* Right Sign-In Column */}
-      <div className="lg:col-span-6 flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+      <div className="lg:col-span-6 flex flex-col px-6 py-8 sm:px-12 lg:px-20">
         <div className="flex items-center justify-between gap-3 max-w-[400px] w-full mx-auto">
           <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#57635D]">
             Operatory Access
@@ -132,13 +128,16 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
           <PWAInstallButton compact />
         </div>
 
-        <main className="max-w-[400px] w-full mx-auto my-auto py-8 space-y-7">
+        <main className="login-fade-in max-w-[400px] w-full mx-auto mt-10 lg:mt-12 py-8 space-y-8">
           {/* Typographic Wordmark */}
-          <div className="space-y-2">
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-[#141E1A]">
+          <div className="space-y-3">
+            <h1
+              className="font-display text-3xl font-semibold text-[#1C2E28]"
+              style={{ letterSpacing: '0.01em' }}
+            >
               ChartProof
             </h1>
-            <p className="text-sm text-[#57635D]">
+            <p className="text-sm leading-[1.5] text-[#57635D] text-balance">
               Clinical Documentation Studio — enter your 4-digit staff code or Doctor PIN.
             </p>
           </div>
@@ -156,11 +155,11 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
           )}
 
           {/* 4-Digit PIN Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-2.5">
               <label
                 htmlFor="quick-code-input"
-                className="block text-xs font-semibold text-[#141E1A]"
+                className="block text-xs font-medium text-[#57635D]"
               >
                 Staff Login Code or Doctor PIN
               </label>
@@ -175,7 +174,7 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
                   value={code}
                   onChange={(e) => handleCodeChange(e.target.value)}
                   placeholder="4-digit code"
-                  className="w-full h-12 pl-10 pr-4 text-center text-lg font-mono tracking-[0.55em] bg-white border border-[#D4CEC0] rounded-lg text-[#141E1A] placeholder:text-[#57635D]/70 placeholder:text-sm placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[#164238]/20 focus:border-[#164238] tabular-nums transition-colors"
+                  className="w-full h-12 pl-10 pr-5 text-left text-base bg-white border border-[#E6E2D8] rounded-2xl text-[#141E1A] placeholder:text-[#57635D]/70 placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-[#164238]/20 focus:border-[#164238] shadow-[0_1px_2px_rgba(20,30,26,0.04),0_10px_24px_-14px_rgba(22,66,56,0.25)] tabular-nums transition-colors"
                 />
               </div>
             </div>
@@ -188,7 +187,7 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
 
             <button
               type="submit"
-              className="w-full h-11 flex items-center justify-center gap-2 px-4 bg-[#164238] hover:bg-[#10322A] text-[#F9F8F5] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              className="w-full h-10 flex items-center justify-center gap-2 px-4 bg-[#1D5246] hover:bg-[#164238] text-[#F9F8F5] text-sm font-medium rounded-xl transition-colors cursor-pointer"
             >
               <span>Sign In</span>
               <ArrowRight className="w-4 h-4" />
@@ -196,7 +195,7 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
           </form>
 
           {/* Hairline-Separated Multi-Computer Cloud Sync Control */}
-          <div className="pt-5 border-t border-[#E6E2D8] space-y-2.5">
+          <div className="pt-6 border-t border-[#E6E2D8] space-y-3">
             {cloudUserEmail ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -233,7 +232,7 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
                     type="button"
                     onClick={onSignInGoogle}
                     disabled={cloudSyncing}
-                    className="px-3 py-1.5 bg-white hover:bg-[#F4F2EC] border border-[#D4CEC0] text-[#141E1A] text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                    className="px-3 py-1.5 bg-white hover:bg-[#F4F2EC] border border-[#D4CEC0] text-[#141E1A] text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                   >
                     {cloudSyncing ? 'Connecting…' : 'Sign in with Google'}
                   </button>
@@ -248,18 +247,11 @@ export const ClinicAccessGate: React.FC<ClinicAccessGateProps> = ({
           </div>
         </main>
 
-        {/* Quiet Zero-PHI & Setup Footer */}
-        <footer className="max-w-[400px] w-full mx-auto pt-4 border-t border-[#E6E2D8] space-y-1.5 text-[11px] text-[#57635D]">
+        {/* Quiet Zero-PHI Footer */}
+        <footer className="max-w-[400px] w-full mx-auto mt-auto pt-4 border-t border-[#E6E2D8] text-[11px] text-[#57635D]">
           <p>
             Zero-PHI policy: never enter patient names, DOB, phone numbers, or chart IDs.
           </p>
-          {usingDefaultCodes && !cloudUserEmail && (
-            <p className="tabular-nums">
-              Setup codes — Assistants:{' '}
-              <span className="font-mono text-[#141E1A]">1001–1004</span> · Doctor:{' '}
-              <span className="font-mono text-[#141E1A]">1234</span>
-            </p>
-          )}
         </footer>
       </div>
     </div>
